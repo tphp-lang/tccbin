@@ -155,8 +155,11 @@ make_sysroot() {  # $1=目标(x86_64/arm64) $2=deb架构(amd64/arm64) $3=musl mu
         cp -rL "$STAGE/lld-$DARCH/usr/include/$MA/asm" "$PKGINC/asm"
     fi
     # CRT + 静态库（musl：crt1/crti/crtn + libc.a；math 已并入 libc，
-    # libm.a 为兼容占位；libpthread/libdl 已并入 libc 无需单独提供）
-    for f in crt1.o crti.o crtn.o libc.a libm.a; do
+    # libm.a 为兼容占位；libpthread/libdl/librt/libutil/libresolv/libxnet
+    # 已并入 libc，musl-dev 提供 8 字节空 ar 占位——必须一并拷入，
+    # 否则 -lpthread/-lrt/-ldl 等 #flag 在交叉链接时报 library not found）
+    for f in crt1.o crti.o crtn.o libc.a libm.a \
+             libpthread.a librt.a libdl.a libutil.a libresolv.a libxnet.a; do
         if [ -f "$STAGE/musl-$DARCH/usr/lib/$MA/$f" ]; then
             cp "$STAGE/musl-$DARCH/usr/lib/$MA/$f" "$PKGLIB/"
         fi
@@ -166,7 +169,8 @@ make_sysroot() {  # $1=目标(x86_64/arm64) $2=deb架构(amd64/arm64) $3=musl mu
     # 关键文件断言：防止静默产出残缺 sysroot
     for f in "$PKGINC/stdio.h" "$PKGINC/bits/alltypes.h" "$PKGINC/stddef.h" \
              "$PKGINC/linux/limits.h" \
-             "$PKGLIB/crt1.o" "$PKGLIB/libc.a" "$PKGLIB/$T-libtcc1.a"; do
+             "$PKGLIB/crt1.o" "$PKGLIB/libc.a" "$PKGLIB/$T-libtcc1.a" \
+             "$PKGLIB/libpthread.a" "$PKGLIB/librt.a" "$PKGLIB/libdl.a"; do
         if [ ! -f "$f" ]; then
             echo "[ERROR] sysroot/$T 缺少关键文件: $f"; exit 1
         fi
